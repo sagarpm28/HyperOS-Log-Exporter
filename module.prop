@@ -1,0 +1,6 @@
+id=hyperos_log_exporter
+name=HyperOS Log Exporter
+version=v1.0
+versionCode=100
+author=SagarMahto
+description=Extract and package device, display, kernel, logcat, IP, Wi-Fi, network, thermal, and SELinux logs into a timestamped ZIP via Miuix WebUI.

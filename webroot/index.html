@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>HyperOS Log Exporter</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --card-2: #eef1f5;
+    --text: #111317;
+    --sub: #6b7280;
+    --border: rgba(0, 0, 0, 0.06);
+    --accent: #0d84ff;
+    --accent-soft: rgba(13, 132, 255, 0.12);
+    --green: #16a34a;
+    --green-soft: rgba(22, 163, 74, 0.12);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.12);
+    --switch-off: #d1d5db;
+    --shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --card-2: #2c2c2e;
+      --text: #f5f5f7;
+      --sub: #9ca3af;
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #2997ff;
+      --accent-soft: rgba(41, 151, 255, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.15);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.15);
+      --switch-off: #3a3a3c;
+      --shadow: none;
+    }
+  }
+  [data-theme="dark"] {
+    --bg: #000000;
+    --card: #1c1c1e;
+    --card-2: #2c2c2e;
+    --text: #f5f5f7;
+    --sub: #9ca3af;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #2997ff;
+    --accent-soft: rgba(41, 151, 255, 0.16);
+    --green: #34d399;
+    --green-soft: rgba(52, 211, 153, 0.15);
+    --red: #f87171;
+    --red-soft: rgba(248, 113, 113, 0.15);
+    --switch-off: #3a3a3c;
+    --shadow: none;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 16px 14px 36px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "MiSans", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+  }
+  .container { max-width: 640px; margin: 0 auto; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 4px 14px;
+  }
+  .title { font-size: 26px; font-weight: 700; letter-spacing: -0.4px; margin: 0; }
+  .subtitle { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .icon-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sub);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin: 14px 6px 8px;
+  }
+
+  .device-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .stat {
+    background: var(--card-2);
+    border-radius: 14px;
+    padding: 10px 12px;
+  }
+  .stat-k { font-size: 11px; color: var(--sub); }
+  .stat-v { font-size: 13px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+  .chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .chip {
+    border: none;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: transparent;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 2px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  .row:last-child { border-bottom: none; padding-bottom: 4px; }
+  .row:first-child { padding-top: 4px; }
+  .row-title { font-size: 15px; font-weight: 600; }
+  .row-desc { font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+  /* Miuix capsule switch */
+  .switch {
+    position: relative;
+    width: 46px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--switch-off);
+    border-radius: 999px;
+    transition: background 0.2s ease;
+    cursor: pointer;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    background: #ffffff;
+    border-radius: 50%;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+
+  .export-btn {
+    width: 100%;
+    border: none;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 15px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  .export-btn:active { transform: scale(0.985); }
+  .export-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .result {
+    display: none;
+    margin-top: 12px;
+    border-radius: 20px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+  }
+  .result.ok { display: block; background: var(--green-soft); color: var(--text); }
+  .result.err { display: block; background: var(--red-soft); color: var(--text); }
+  .result-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .result-path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    word-break: break-all;
+    background: var(--card);
+    padding: 8px 10px;
+    border-radius: 12px;
+    margin: 8px 0;
+  }
+  .footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--sub);
+    margin-top: 18px;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1 class="title">Log Exporter</h1>
+        <div class="subtitle">HyperOS Diagnostics Packager • by SagarMahto</div>
+      </div>
+      <button class="icon-btn" id="themeBtn" type="button">Theme</button>
+    </div>
+
+    <div class="card">
+      <div class="device-grid">
+        <div class="stat">
+          <div class="stat-k">Device ID</div>
+          <div class="stat-v" id="devId">Detecting...</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Model</div>
+          <div class="stat-v" id="devModel">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Build</div>
+          <div class="stat-v" id="devBuild">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-k">Kernel</div>
+          <div class="stat-v" id="devKernel">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Quick Presets</div>
+    <div class="chips">
+      <button class="chip active" type="button" onclick="applyPreset('all')">Select All</button>
+      <button class="chip" type="button" onclick="applyPreset('essential')">Bug Report</button>
+      <button class="chip" type="button" onclick="applyPreset('net')">Network &amp; Wi-Fi</button>
+      <button class="chip" type="button" onclick="applyPreset('none')">Clear All</button>
+    </div>
+
+    <div class="section-label">Log Categories</div>
+    <div class="card" id="catCard"></div>
+
+    <div class="section-label">Privacy</div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="row-title">Redact IP &amp; MAC Addresses</div>
+          <div class="row-desc">Mask local/public IPs and hardware MACs before zipping</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="redactToggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <button class="export-btn" id="exportBtn" type="button" onclick="runExport()">
+      Export Selected Logs to ZIP
+    </button>
+
+    <div class="result" id="resultBox">
+      <div class="result-title" id="resultTitle"></div>
+      <div id="resultMeta" style="font-size:13px;"></div>
+      <div class="result-path" id="resultPath" style="display:none;"></div>
+      <button class="chip" id="copyBtn" type="button" style="display:none;" onclick="copyPath()">Copy Path</button>
+    </div>
+
+    <div class="footer">Saved to /sdcard/Download/logs_&lt;date_time_device&gt;.zip</div>
+  </div>
+
+<script>
+const CATEGORIES = [
+  { id: "device",    title: "Device & System",    desc: "getprop, RAM/swap, storage, running processes", on: true },
+  { id: "display",   title: "Display & Graphics", desc: "SurfaceFlinger, display modes, Launcher & SystemUI gfxinfo", on: true },
+  { id: "kernel",    title: "Kernel Logs",        desc: "dmesg, meminfo, PSI pressure, pstore crash logs", on: true },
+  { id: "logcat",    title: "Android Logcat",     desc: "Crash buffer, *:E errors, main/system/events", on: true },
+  { id: "network",   title: "IP & Network",       desc: "ip addr, ip route, ip rule, connectivity, DNS/RIL props", on: true },
+  { id: "wifi",      title: "Wi-Fi Diagnostics",  desc: "dumpsys wifi, /proc/net/wireless", on: true },
+  { id: "thermal",   title: "Thermal & Battery",  desc: "thermal_zone*, thermal_message, cooling devices, battery", on: true },
+  { id: "selinux",   title: "SELinux & AVC",      desc: "Enforcing state and avc denied logs", on: true },
+  { id: "audio_cam", title: "Audio & Camera",     desc: "dumpsys audio and media.camera", on: false }
+];
+
+const SCRIPT = "/data/adb/modules/hyperos_log_exporter/bin/collect_logs.sh";
+
+function renderCategories() {
+  const card = document.getElementById("catCard");
+  card.innerHTML = CATEGORIES.map(c => `
+    <div class="row">
+      <div>
+        <div class="row-title">${c.title}</div>
+        <div class="row-desc">${c.desc}</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" data-cat="${c.id}" ${c.on ? "checked" : ""} />
+        <span class="slider"></span>
+      </label>
+    </div>
+  `).join("");
+}
+
+function applyPreset(mode) {
+  const boxes = document.querySelectorAll("input[data-cat]");
+  boxes.forEach(b => {
+    const id = b.getAttribute("data-cat");
+    if (mode === "all") b.checked = true;
+    else if (mode === "none") b.checked = false;
+    else if (mode === "essential") b.checked = ["device","display","kernel","logcat","thermal","selinux"].includes(id);
+    else if (mode === "net") b.checked = ["device","network","wifi","kernel"].includes(id);
+  });
+}
+
+function ksuExec(cmd) {
+  return new Promise((resolve, reject) => {
+    if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
+      reject(new Error("KernelSU WebUI bridge (window.ksu.exec) not available."));
+      return;
+    }
+    const cb = "__ksu_cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+    window[cb] = (errno, stdout, stderr) => {
+      try { delete window[cb]; } catch (_) {}
+      resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+    };
+    window.ksu.exec(cmd, "{}", cb);
+  });
+}
+
+async function loadDeviceInfo() {
+  try {
+    const res = await ksuExec(
+      'echo "$(getprop ro.product.device)|$(getprop ro.product.model)|$(getprop ro.build.display.id)|$(uname -r)"'
+    );
+    const parts = res.stdout.trim().split("|");
+    document.getElementById("devId").textContent = parts[0] || "unknown";
+    document.getElementById("devModel").textContent = parts[1] || "—";
+    document.getElementById("devBuild").textContent = parts[2] || "—";
+    document.getElementById("devKernel").textContent = parts[3] || "—";
+  } catch (e) {
+    document.getElementById("devId").textContent = "Preview Mode";
+  }
+}
+
+async function runExport() {
+  const selected = Array.from(document.querySelectorAll("input[data-cat]:checked"))
+    .map(el => el.getAttribute("data-cat"));
+  const box = document.getElementById("resultBox");
+  const title = document.getElementById("resultTitle");
+  const meta = document.getElementById("resultMeta");
+  const pathEl = document.getElementById("resultPath");
+  const copyBtn = document.getElementById("copyBtn");
+  const btn = document.getElementById("exportBtn");
+
+  if (selected.length === 0) {
+    box.className = "result err";
+    title.textContent = "No categories selected";
+    meta.textContent = "Enable at least one log category above.";
+    pathEl.style.display = "none";
+    copyBtn.style.display = "none";
+    return;
+  }
+
+  const redact = document.getElementById("redactToggle").checked ? "1" : "0";
+  btn.disabled = true;
+  btn.textContent = "Collecting & Compressing Logs...";
+  box.className = "result";
+
+  try {
+    const cmd = `sh "${SCRIPT}" "${selected.join(",")}" "${redact}"`;
+    const res = await ksuExec(cmd);
+    const line = res.stdout.trim().split("\n").pop() || "{}";
+    const data = JSON.parse(line);
+    if (data.ok) {
+      const kb = (data.bytes / 1024).toFixed(1);
+      box.className = "result ok";
+      title.textContent = "Logs Packaged Successfully";
+      meta.textContent = `${data.files} log files • ${kb} KB • Device: ${data.device}`;
+      pathEl.textContent = data.path;
+      pathEl.style.display = "block";
+      copyBtn.style.display = "inline-block";
+    } else {
+      throw new Error(data.error || res.stderr || "Export failed");
+    }
+  } catch (e) {
+    box.className = "result err";
+    title.textContent = "Export Failed";
+    meta.textContent = e.message || String(e);
+    pathEl.style.display = "none";
+    copyBtn.style.display = "none";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Export Selected Logs to ZIP";
+  }
+}
+
+function copyPath() {
+  const txt = document.getElementById("resultPath").textContent;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  if (window.ksu && typeof window.ksu.toast === "function") {
+    window.ksu.toast("Copied: " + txt);
+  }
+}
+
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+});
+
+renderCategories();
+loadDeviceInfo();
+</script>
+</body>
+</html>
